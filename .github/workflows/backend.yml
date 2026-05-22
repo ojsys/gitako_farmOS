@@ -1,0 +1,72 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'shared/openapi.yaml'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'shared/openapi.yaml'
+      - '.github/workflows/backend.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: gitako
+          POSTGRES_PASSWORD: gitako_dev
+          POSTGRES_DB: gitako
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U gitako -d gitako"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+
+    env:
+      DJANGO_SETTINGS_MODULE: gitako.settings.dev
+      DATABASE_URL: postgis://gitako:gitako_dev@localhost:5432/gitako
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-secret
+      DEBUG: '1'
+      ALLOWED_HOSTS: '*'
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GDAL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils libproj-dev gdal-bin
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'backend/requirements.txt'
+
+      - run: pip install -r requirements.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Migrate
+        run: python manage.py migrate --noinput
+
+      - name: Test
+        run: pytest -q

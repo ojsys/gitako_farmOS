@@ -1,0 +1,273 @@
+openapi: 3.1.0
+info:
+  title: Gitako Farm OS API
+  description: |
+    Authoritative API contract for Gitako Farm OS — Phase 1 (M1–M8).
+
+    **Source of truth:** This file is the contract. The Django backend generates a
+    matching schema via `drf-spectacular`; the Flutter and React clients are
+    generated from it. CI verifies they agree (`make verify-openapi`).
+
+    Endpoints are grouped by domain:
+      - `/api/auth/*`         — phone-OTP login, JWT, profile
+      - `/api/sync/*`         — offline-first delta sync (push + pull)
+      - `/api/farms/*`        — Farm + StaffMembership + Party (M1)
+      - `/api/enterprises/*`  — Crop and poultry enterprises (M2, M3)
+      - `/api/activities/*`   — Activity log
+      - `/api/inventory/*`    — Stores, items, movements (M4)
+      - `/api/finance/*`      — Accounts, transactions, P&L (M5)
+      - `/api/notifications/*` — Push registration, digest preferences (M8)
+
+  version: 0.1.0
+  contact:
+    name: Gitako Engineering
+    email: eng@gitako.farm
+
+servers:
+  - url: https://api.gitako.farm
+    description: Production
+  - url: https://staging.api.gitako.farm
+    description: Staging
+  - url: http://localhost:8000
+    description: Local dev
+
+tags:
+  - name: auth
+  - name: sync
+  - name: farms
+  - name: enterprises
+  - name: activities
+  - name: inventory
+  - name: finance
+  - name: notifications
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/auth/otp/request:
+    post:
+      tags: [auth]
+      summary: Request an OTP code by phone
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OtpRequest'}
+      responses:
+        '202': {description: OTP queued for delivery}
+        '400': {description: Invalid phone format}
+        '429': {description: Rate limited}
+
+  /api/auth/otp/verify:
+    post:
+      tags: [auth]
+      summary: Verify OTP and obtain JWT pair
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OtpVerify'}
+      responses:
+        '200':
+          description: Token pair
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenPair'}
+        '400': {description: Invalid or expired code}
+
+  /api/auth/token/refresh:
+    post:
+      tags: [auth]
+      summary: Refresh access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh: {type: string}
+              required: [refresh]
+      responses:
+        '200':
+          description: New access token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access: {type: string}
+                  refresh: {type: string}
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      summary: Get current user profile
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+    patch:
+      tags: [auth]
+      summary: Update profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Me'}
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+
+  /api/sync/push:
+    post:
+      tags: [sync]
+      summary: Push offline mutations
+      parameters:
+        - {in: header, name: X-Tenant-Id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: X-Device-Id, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SyncPushRequest'}
+      responses:
+        '200':
+          description: Accepted + conflicts
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SyncPushResponse'}
+        '400': {description: Bad request or missing tenant header}
+
+  /api/sync/pull:
+    get:
+      tags: [sync]
+      summary: Pull changes since cursor
+      parameters:
+        - {in: header, name: X-Tenant-Id, required: true, schema: {type: string, format: uuid}}
+        - {in: header, name: X-Device-Id, required: true, schema: {type: string}}
+        - {in: query, name: since, required: false, schema: {type: integer, default: 0}}
+        - {in: query, name: limit, required: false, schema: {type: integer, default: 500, maximum: 1000}}
+      responses:
+        '200':
+          description: Change set
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SyncPullResponse'}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    OtpRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          example: "+2348012345678"
+
+    OtpVerify:
+      type: object
+      required: [phone, code]
+      properties:
+        phone: {type: string}
+        code: {type: string}
+
+    TokenPair:
+      type: object
+      properties:
+        access: {type: string}
+        refresh: {type: string}
+        user_id: {type: string, format: uuid}
+        is_new_user: {type: boolean}
+
+    Me:
+      type: object
+      properties:
+        id: {type: string, format: uuid, readOnly: true}
+        phone: {type: string, readOnly: true}
+        full_name: {type: string}
+        email: {type: string, format: email, nullable: true}
+        preferred_language: {type: string}
+
+    SyncPushOp:
+      type: object
+      required: [table, row_id, op, client_seq]
+      properties:
+        table: {type: string, example: activities_activity}
+        row_id: {type: string, format: uuid}
+        op:
+          type: string
+          enum: [insert, update, delete]
+        payload: {type: object, additionalProperties: true}
+        client_seq: {type: integer}
+        base_updated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    SyncPushRequest:
+      type: object
+      required: [ops]
+      properties:
+        ops:
+          type: array
+          items: {$ref: '#/components/schemas/SyncPushOp'}
+
+    SyncAccepted:
+      type: object
+      properties:
+        row_id: {type: string, format: uuid}
+        server_seq: {type: integer}
+
+    SyncConflict:
+      type: object
+      properties:
+        row_id: {type: string, format: uuid}
+        server_payload: {type: object, additionalProperties: true}
+        client_payload: {type: object, additionalProperties: true}
+
+    SyncPushResponse:
+      type: object
+      properties:
+        accepted:
+          type: array
+          items: {$ref: '#/components/schemas/SyncAccepted'}
+        conflicts:
+          type: array
+          items: {$ref: '#/components/schemas/SyncConflict'}
+
+    SyncChange:
+      type: object
+      properties:
+        server_seq: {type: integer}
+        table: {type: string}
+        row_id: {type: string, format: uuid}
+        op:
+          type: string
+          enum: [insert, update, delete]
+        payload: {type: object, additionalProperties: true}
+        client_seq: {type: integer}
+
+    SyncPullResponse:
+      type: object
+      properties:
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/SyncChange'}
+        next_since: {type: integer}
+        has_more: {type: boolean}

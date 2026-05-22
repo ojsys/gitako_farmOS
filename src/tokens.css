@@ -1,0 +1,158 @@
+/* ─────────────────────────────────────────────────────────────
+   Gitako Farm OS — design tokens
+   Two directions: "cream" (warm paper, deep forest) and "bright"
+   (true white, emerald). Same component code consumes both.
+   ───────────────────────────────────────────────────────────── */
+
+:root, [data-theme="cream"] {
+  /* Surfaces */
+  --bg:           oklch(97.5% 0.008 95);
+  --bg-deep:      oklch(94% 0.014 92);
+  --surface:      oklch(100% 0 0);
+  --surface-2:    oklch(98% 0.006 95);
+  --surface-sunk: oklch(95.5% 0.012 95);
+  --ink:          oklch(22% 0.018 150);
+  --ink-2:        oklch(36% 0.020 145);
+  --ink-3:        oklch(52% 0.018 140);
+  --ink-4:        oklch(68% 0.012 130);
+  --border:       oklch(90% 0.012 95);
+  --border-2:     oklch(94% 0.010 95);
+  --hairline:     oklch(88% 0.012 95);
+
+  /* Brand */
+  --primary:      oklch(38% 0.085 158);
+  --primary-2:    oklch(31% 0.078 158);
+  --primary-ink:  oklch(96% 0.012 145);
+  --primary-soft: oklch(94% 0.026 150);
+  --primary-tint: oklch(90% 0.040 150);
+
+  /* Accent */
+  --accent:       oklch(72% 0.135 65);
+  --accent-ink:   oklch(28% 0.060 65);
+  --accent-soft:  oklch(95% 0.040 75);
+
+  /* Semantic */
+  --good:         oklch(53% 0.135 152);
+  --good-soft:    oklch(94% 0.045 150);
+  --warn:         oklch(72% 0.155 78);
+  --warn-soft:    oklch(95% 0.060 85);
+  --bad:          oklch(58% 0.190 28);
+  --bad-soft:     oklch(95% 0.040 28);
+  --info:         oklch(60% 0.120 235);
+  --info-soft:    oklch(95% 0.035 235);
+
+  /* Voice / mic accent (always slightly saturated) */
+  --voice:        oklch(60% 0.180 295);
+  --voice-soft:   oklch(96% 0.030 295);
+
+  /* Photography placeholder */
+  --photo:        oklch(85% 0.020 90);
+  --photo-stripe: oklch(80% 0.020 90);
+
+  /* Type */
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body:    "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, monospace;
+  --font-serif:   "Instrument Serif", "Iowan Old Style", Georgia, serif;
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  /* Shadows (warm cast) */
+  --shadow-1: 0 1px 0 oklch(98% 0.010 95 / 0.8) inset, 0 1px 2px oklch(20% 0.020 90 / 0.04);
+  --shadow-2: 0 1px 2px oklch(20% 0.020 90 / 0.06), 0 8px 24px oklch(20% 0.020 90 / 0.05);
+  --shadow-3: 0 1px 2px oklch(20% 0.020 90 / 0.06), 0 24px 48px oklch(20% 0.020 90 / 0.10);
+}
+
+[data-theme="bright"] {
+  --bg:           oklch(99% 0 0);
+  --bg-deep:      oklch(96% 0 0);
+  --surface:      oklch(100% 0 0);
+  --surface-2:    oklch(98% 0 0);
+  --surface-sunk: oklch(96% 0 0);
+  --ink:          oklch(16% 0 0);
+  --ink-2:        oklch(32% 0 0);
+  --ink-3:        oklch(48% 0 0);
+  --ink-4:        oklch(66% 0 0);
+  --border:       oklch(92% 0 0);
+  --border-2:     oklch(95% 0 0);
+  --hairline:     oklch(90% 0 0);
+
+  --primary:      oklch(46% 0.140 158);
+  --primary-2:    oklch(38% 0.135 158);
+  --primary-ink:  oklch(98% 0 0);
+  --primary-soft: oklch(95% 0.050 155);
+  --primary-tint: oklch(88% 0.080 155);
+
+  --accent:       oklch(60% 0.170 32);
+  --accent-ink:   oklch(24% 0.075 32);
+  --accent-soft:  oklch(95% 0.040 32);
+
+  --good:         oklch(56% 0.155 152);
+  --good-soft:    oklch(94% 0.055 150);
+  --warn:         oklch(72% 0.170 80);
+  --warn-soft:    oklch(96% 0.060 85);
+  --bad:          oklch(58% 0.200 28);
+  --bad-soft:     oklch(95% 0.045 28);
+
+  --photo:        oklch(90% 0 0);
+  --photo-stripe: oklch(86% 0 0);
+
+  --shadow-1: 0 1px 0 oklch(100% 0 0 / 0.7) inset, 0 1px 2px oklch(0% 0 0 / 0.05);
+  --shadow-2: 0 1px 2px oklch(0% 0 0 / 0.06), 0 8px 24px oklch(0% 0 0 / 0.06);
+  --shadow-3: 0 1px 2px oklch(0% 0 0 / 0.06), 0 24px 48px oklch(0% 0 0 / 0.12);
+}
+
+/* Base */
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-feature-settings: "ss01", "ss02", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+button { font-family: inherit; cursor: pointer; }
+
+/* Photography placeholder — diagonal stripes with mono label */
+.photo-placeholder {
+  position: relative;
+  background-color: var(--photo);
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--photo) 0px, var(--photo) 8px,
+    var(--photo-stripe) 8px, var(--photo-stripe) 10px
+  );
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.photo-placeholder::before {
+  content: attr(data-label);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: oklch(35% 0.015 90);
+  background: oklch(98% 0.010 90 / 0.85);
+  padding: 4px 7px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Money — tabular numerics for stat-like values */
+.tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* Hairlines that survive scale */
+.hairline { box-shadow: 0 0 0 0.5px var(--hairline); }
+
+/* Sparkline shared sizing */
+.spark { display: block; }
+
+/* Focus ring (single, consistent) */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

@@ -1,0 +1,93 @@
+name: gitako
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gitako}
+      POSTGRES_USER: ${POSTGRES_USER:-gitako}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gitako_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gitako} -d ${POSTGRES_DB:-gitako}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: gitako.settings.dev
+      DATABASE_URL: postgis://${POSTGRES_USER:-gitako}:${POSTGRES_PASSWORD:-gitako_dev}@db:5432/${POSTGRES_DB:-gitako}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+      ALLOWED_HOSTS: "*"
+      DEBUG: "1"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ../../backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+  worker:
+    build:
+      context: ../../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: gitako.settings.dev
+      DATABASE_URL: postgis://${POSTGRES_USER:-gitako}:${POSTGRES_PASSWORD:-gitako_dev}@db:5432/${POSTGRES_DB:-gitako}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+    volumes:
+      - ../../backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["celery", "-A", "gitako", "worker", "--loglevel=info"]
+
+  beat:
+    build:
+      context: ../../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: gitako.settings.dev
+      DATABASE_URL: postgis://${POSTGRES_USER:-gitako}:${POSTGRES_PASSWORD:-gitako_dev}@db:5432/${POSTGRES_DB:-gitako}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+    volumes:
+      - ../../backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["celery", "-A", "gitako", "beat", "--loglevel=info"]
+
+volumes:
+  db_data:
+  redis_data:

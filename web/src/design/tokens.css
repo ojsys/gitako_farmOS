@@ -1,0 +1,53 @@
+/* Gitako design tokens. Mirror of `mobile/lib/core/theme.dart`.
+ * When `shared/design-tokens.json` lands, both files will be generated. */
+:root {
+  /* Color */
+  --color-brand: #2C7A4B;
+  --color-brand-deep: #1F5A38;
+  --color-brand-dark: #0F3D24;
+  --color-brand-soft: #E6F1EA;
+
+  --color-bg: #F6F2E9;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F0EBE0;
+
+  --color-text: #14241B;
+  --color-text-secondary: #5A6760;
+  --color-text-on-dark: #FFFFFF;
+
+  --color-border: #E3DCCB;
+  --color-divider: #E8E2D2;
+
+  --color-success: #1F8B4C;
+  --color-warning: #B8761F;
+  --color-danger: #B23A2B;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  /* Type */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; }
