@@ -43,9 +43,12 @@ class PushView(APIView):
         except (KeyError, ValueError, TypeError) as exc:
             return Response({"detail": f"Bad push body: {exc}"}, status=400)
 
-        accepted, conflicts = engine.push_batch(
-            ops=ops, tenant_id=tenant_id, actor_user=request.user, device_id=device_id
-        )
+        try:
+            accepted, conflicts = engine.push_batch(
+                ops=ops, tenant_id=tenant_id, actor_user=request.user, device_id=device_id
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
         return Response(
             {
                 "accepted": [{"row_id": str(a.row_id), "server_seq": a.server_seq} for a in accepted],

@@ -22,9 +22,11 @@ class $OutboxEntriesTable extends OutboxEntries
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
-  static const VerificationMeta _tableMeta = const VerificationMeta('table');
+  static const VerificationMeta _targetTableMeta = const VerificationMeta(
+    'targetTable',
+  );
   @override
-  late final GeneratedColumn<String> table = GeneratedColumn<String>(
+  late final GeneratedColumn<String> targetTable = GeneratedColumn<String>(
     'table',
     aliasedName,
     false,
@@ -120,7 +122,7 @@ class $OutboxEntriesTable extends OutboxEntries
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    table,
+    targetTable,
     rowId,
     op,
     payloadJson,
@@ -147,11 +149,11 @@ class $OutboxEntriesTable extends OutboxEntries
     }
     if (data.containsKey('table')) {
       context.handle(
-        _tableMeta,
-        table.isAcceptableOrUnknown(data['table']!, _tableMeta),
+        _targetTableMeta,
+        targetTable.isAcceptableOrUnknown(data['table']!, _targetTableMeta),
       );
     } else if (isInserting) {
-      context.missing(_tableMeta);
+      context.missing(_targetTableMeta);
     }
     if (data.containsKey('row_id')) {
       context.handle(
@@ -225,7 +227,7 @@ class $OutboxEntriesTable extends OutboxEntries
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
-      table: attachedDatabase.typeMapping.read(
+      targetTable: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}table'],
       )!,
@@ -272,7 +274,7 @@ class $OutboxEntriesTable extends OutboxEntries
 
 class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   final int id;
-  final String table;
+  final String targetTable;
   final String rowId;
   final String op;
   final String payloadJson;
@@ -283,7 +285,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   final DateTime queuedAt;
   const OutboxEntry({
     required this.id,
-    required this.table,
+    required this.targetTable,
     required this.rowId,
     required this.op,
     required this.payloadJson,
@@ -297,7 +299,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['table'] = Variable<String>(table);
+    map['table'] = Variable<String>(targetTable);
     map['row_id'] = Variable<String>(rowId);
     map['op'] = Variable<String>(op);
     map['payload_json'] = Variable<String>(payloadJson);
@@ -316,7 +318,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   OutboxEntriesCompanion toCompanion(bool nullToAbsent) {
     return OutboxEntriesCompanion(
       id: Value(id),
-      table: Value(table),
+      targetTable: Value(targetTable),
       rowId: Value(rowId),
       op: Value(op),
       payloadJson: Value(payloadJson),
@@ -339,7 +341,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return OutboxEntry(
       id: serializer.fromJson<int>(json['id']),
-      table: serializer.fromJson<String>(json['table']),
+      targetTable: serializer.fromJson<String>(json['targetTable']),
       rowId: serializer.fromJson<String>(json['rowId']),
       op: serializer.fromJson<String>(json['op']),
       payloadJson: serializer.fromJson<String>(json['payloadJson']),
@@ -355,7 +357,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'table': serializer.toJson<String>(table),
+      'targetTable': serializer.toJson<String>(targetTable),
       'rowId': serializer.toJson<String>(rowId),
       'op': serializer.toJson<String>(op),
       'payloadJson': serializer.toJson<String>(payloadJson),
@@ -369,7 +371,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
 
   OutboxEntry copyWith({
     int? id,
-    String? table,
+    String? targetTable,
     String? rowId,
     String? op,
     String? payloadJson,
@@ -380,7 +382,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     DateTime? queuedAt,
   }) => OutboxEntry(
     id: id ?? this.id,
-    table: table ?? this.table,
+    targetTable: targetTable ?? this.targetTable,
     rowId: rowId ?? this.rowId,
     op: op ?? this.op,
     payloadJson: payloadJson ?? this.payloadJson,
@@ -395,7 +397,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   OutboxEntry copyWithCompanion(OutboxEntriesCompanion data) {
     return OutboxEntry(
       id: data.id.present ? data.id.value : this.id,
-      table: data.table.present ? data.table.value : this.table,
+      targetTable: data.targetTable.present
+          ? data.targetTable.value
+          : this.targetTable,
       rowId: data.rowId.present ? data.rowId.value : this.rowId,
       op: data.op.present ? data.op.value : this.op,
       payloadJson: data.payloadJson.present
@@ -415,7 +419,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   String toString() {
     return (StringBuffer('OutboxEntry(')
           ..write('id: $id, ')
-          ..write('table: $table, ')
+          ..write('targetTable: $targetTable, ')
           ..write('rowId: $rowId, ')
           ..write('op: $op, ')
           ..write('payloadJson: $payloadJson, ')
@@ -431,7 +435,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   @override
   int get hashCode => Object.hash(
     id,
-    table,
+    targetTable,
     rowId,
     op,
     payloadJson,
@@ -446,7 +450,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       identical(this, other) ||
       (other is OutboxEntry &&
           other.id == this.id &&
-          other.table == this.table &&
+          other.targetTable == this.targetTable &&
           other.rowId == this.rowId &&
           other.op == this.op &&
           other.payloadJson == this.payloadJson &&
@@ -459,7 +463,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
 
 class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   final Value<int> id;
-  final Value<String> table;
+  final Value<String> targetTable;
   final Value<String> rowId;
   final Value<String> op;
   final Value<String> payloadJson;
@@ -470,7 +474,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   final Value<DateTime> queuedAt;
   const OutboxEntriesCompanion({
     this.id = const Value.absent(),
-    this.table = const Value.absent(),
+    this.targetTable = const Value.absent(),
     this.rowId = const Value.absent(),
     this.op = const Value.absent(),
     this.payloadJson = const Value.absent(),
@@ -482,7 +486,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   });
   OutboxEntriesCompanion.insert({
     this.id = const Value.absent(),
-    required String table,
+    required String targetTable,
     required String rowId,
     required String op,
     required String payloadJson,
@@ -491,14 +495,14 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
     this.queuedAt = const Value.absent(),
-  }) : table = Value(table),
+  }) : targetTable = Value(targetTable),
        rowId = Value(rowId),
        op = Value(op),
        payloadJson = Value(payloadJson),
        clientSeq = Value(clientSeq);
   static Insertable<OutboxEntry> custom({
     Expression<int>? id,
-    Expression<String>? table,
+    Expression<String>? targetTable,
     Expression<String>? rowId,
     Expression<String>? op,
     Expression<String>? payloadJson,
@@ -510,7 +514,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (table != null) 'table': table,
+      if (targetTable != null) 'table': targetTable,
       if (rowId != null) 'row_id': rowId,
       if (op != null) 'op': op,
       if (payloadJson != null) 'payload_json': payloadJson,
@@ -524,7 +528,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
 
   OutboxEntriesCompanion copyWith({
     Value<int>? id,
-    Value<String>? table,
+    Value<String>? targetTable,
     Value<String>? rowId,
     Value<String>? op,
     Value<String>? payloadJson,
@@ -536,7 +540,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   }) {
     return OutboxEntriesCompanion(
       id: id ?? this.id,
-      table: table ?? this.table,
+      targetTable: targetTable ?? this.targetTable,
       rowId: rowId ?? this.rowId,
       op: op ?? this.op,
       payloadJson: payloadJson ?? this.payloadJson,
@@ -554,8 +558,8 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
-    if (table.present) {
-      map['table'] = Variable<String>(table.value);
+    if (targetTable.present) {
+      map['table'] = Variable<String>(targetTable.value);
     }
     if (rowId.present) {
       map['row_id'] = Variable<String>(rowId.value);
@@ -588,7 +592,7 @@ class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntry> {
   String toString() {
     return (StringBuffer('OutboxEntriesCompanion(')
           ..write('id: $id, ')
-          ..write('table: $table, ')
+          ..write('targetTable: $targetTable, ')
           ..write('rowId: $rowId, ')
           ..write('op: $op, ')
           ..write('payloadJson: $payloadJson, ')
@@ -1790,6 +1794,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncNotesTable syncNotes = $SyncNotesTable(this);
   late final $SyncTagsTable syncTags = $SyncTagsTable(this);
   late final $SyncCursorsTable syncCursors = $SyncCursorsTable(this);
+  late final OutboxDao outboxDao = OutboxDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1805,7 +1810,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 typedef $$OutboxEntriesTableCreateCompanionBuilder =
     OutboxEntriesCompanion Function({
       Value<int> id,
-      required String table,
+      required String targetTable,
       required String rowId,
       required String op,
       required String payloadJson,
@@ -1818,7 +1823,7 @@ typedef $$OutboxEntriesTableCreateCompanionBuilder =
 typedef $$OutboxEntriesTableUpdateCompanionBuilder =
     OutboxEntriesCompanion Function({
       Value<int> id,
-      Value<String> table,
+      Value<String> targetTable,
       Value<String> rowId,
       Value<String> op,
       Value<String> payloadJson,
@@ -1843,8 +1848,8 @@ class $$OutboxEntriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get table => $composableBuilder(
-    column: $table.table,
+  ColumnFilters<String> get targetTable => $composableBuilder(
+    column: $table.targetTable,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1903,8 +1908,8 @@ class $$OutboxEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get table => $composableBuilder(
-    column: $table.table,
+  ColumnOrderings<String> get targetTable => $composableBuilder(
+    column: $table.targetTable,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1961,8 +1966,10 @@ class $$OutboxEntriesTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get table =>
-      $composableBuilder(column: $table.table, builder: (column) => column);
+  GeneratedColumn<String> get targetTable => $composableBuilder(
+    column: $table.targetTable,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get rowId =>
       $composableBuilder(column: $table.rowId, builder: (column) => column);
@@ -2025,7 +2032,7 @@ class $$OutboxEntriesTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<String> table = const Value.absent(),
+                Value<String> targetTable = const Value.absent(),
                 Value<String> rowId = const Value.absent(),
                 Value<String> op = const Value.absent(),
                 Value<String> payloadJson = const Value.absent(),
@@ -2036,7 +2043,7 @@ class $$OutboxEntriesTableTableManager
                 Value<DateTime> queuedAt = const Value.absent(),
               }) => OutboxEntriesCompanion(
                 id: id,
-                table: table,
+                targetTable: targetTable,
                 rowId: rowId,
                 op: op,
                 payloadJson: payloadJson,
@@ -2049,7 +2056,7 @@ class $$OutboxEntriesTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                required String table,
+                required String targetTable,
                 required String rowId,
                 required String op,
                 required String payloadJson,
@@ -2060,7 +2067,7 @@ class $$OutboxEntriesTableTableManager
                 Value<DateTime> queuedAt = const Value.absent(),
               }) => OutboxEntriesCompanion.insert(
                 id: id,
-                table: table,
+                targetTable: targetTable,
                 rowId: rowId,
                 op: op,
                 payloadJson: payloadJson,

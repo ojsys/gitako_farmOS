@@ -150,14 +150,15 @@ GITAKO = {
     "S3_REGION": env("S3_REGION", default="fra1"),
 }
 
-# Logging — structured
+# Logging — plain stdlib for now. Switch to structlog ProcessorFormatter when
+# we wire structlog.configure() in apps/__init__.py.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
         "console": {
-            "()": "structlog.stdlib.ProcessorFormatter",
-            "processor": "structlog.dev.ConsoleRenderer",
+            "format": "{levelname} {asctime} {name} {message}",
+            "style": "{",
         },
     },
     "handlers": {

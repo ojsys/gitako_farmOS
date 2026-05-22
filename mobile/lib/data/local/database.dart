@@ -1,22 +1,22 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../sync/outbox_dao.dart';
+
 part 'database.g.dart';
 
 /// Local SQLite database. Mirrors the server schema for offline-first read/write.
 ///
-/// **v0.1 scope:** just the sync infrastructure (Outbox + the toy SyncNote/SyncTag
-/// tables) so the sync engine has something to push/pull. Real domain tables
-/// (activities, inventory, finance) land alongside their feature work.
-///
-/// Conventions:
-/// - PKs are UUIDv7 strings (matches the server).
-/// - Every row carries `tenantId`, `updatedAt` (ISO8601 string), `deletedAt`,
-///   and `clientSeq`. The sync engine reads these fields by name.
+/// Sync conventions every domain table follows:
+/// - PK is a UUIDv7 string (matches the server).
+/// - `tenantId` scopes every row to a Farm.
+/// - `updatedAt` is an ISO8601 string driving last-write-wins on push.
+/// - `deletedAt` (nullable ISO8601) is the local tombstone.
+/// - `clientSeq` carries the device-local sequence for the last write.
 @DataClassName('OutboxEntry')
 class OutboxEntries extends Table {
   IntColumn get id => integer().autoIncrement()();
-  TextColumn get table => text()();
+  TextColumn get targetTable => text().named('table')();
   TextColumn get rowId => text()();
   TextColumn get op => text()(); // 'insert' | 'update' | 'delete'
   TextColumn get payloadJson => text()();
@@ -71,9 +71,15 @@ class SyncCursors extends Table {
   Set<Column> get primaryKey => {tenantId};
 }
 
-@DriftDatabase(tables: [OutboxEntries, SyncNotes, SyncTags, SyncCursors])
+@DriftDatabase(
+  tables: [OutboxEntries, SyncNotes, SyncTags, SyncCursors],
+  daos: [OutboxDao],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'gitako'));
+
+  /// Test constructor — pass a custom executor (e.g. `NativeDatabase.memory()`).
+  AppDatabase.forTesting(super.executor);
 
   @override
   int get schemaVersion => 1;
