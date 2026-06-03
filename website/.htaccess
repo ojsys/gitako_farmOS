@@ -1,0 +1,30 @@
+# Gitako marketing site — static hosting (Apache / cPanel)
+
+DirectoryIndex index.html
+
+# Serve the APK as a download with the right type
+<IfModule mod_mime.c>
+  AddType application/vnd.android.package-archive .apk
+</IfModule>
+<FilesMatch "\.apk$">
+  Header set Content-Disposition "attachment"
+</FilesMatch>
+
+# Gzip text assets
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>
+
+# Cache static assets (not the HTML, so updates show immediately)
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+# Friendly 404 → home (single page)
+ErrorDocument 404 /index.html

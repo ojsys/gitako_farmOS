@@ -40,6 +40,15 @@ INSTALLED_APPS = [
     "apps.finance",
     "apps.sync",
     "apps.notifications",
+    "apps.copilot",
+    "apps.marketplace",
+    "apps.partners",
+    "apps.extension",
+    "apps.creditscore",
+    "apps.payments",
+    "apps.finance_partners",
+    "apps.ussd",
+    "apps.devstore",
 ]
 
 MIDDLEWARE = [
@@ -59,13 +68,14 @@ ROOT_URLCONF = "gitako.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.tenancy.admin_context.admin_kpis",
             ],
         },
     },
@@ -78,6 +88,10 @@ DATABASES = {"default": env.db("DATABASE_URL", default="postgis://gitako:gitako_
 DATABASES["default"]["ENGINE"] = "django.contrib.gis.db.backends.postgis"
 
 AUTH_USER_MODEL = "accounts.User"
+# We enforce uniqueness on phone via a partial constraint (only when set),
+# because email-channel users have no phone. The vanilla auth.E003 check
+# only knows about full-column uniqueness — silence it.
+SILENCED_SYSTEM_CHECKS = ["auth.E003"]
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -93,6 +107,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -104,8 +119,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.CursorPagination",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
     "PAGE_SIZE": 100,
+    # Default rate for the partner API; overridden per-partner at runtime by
+    # PartnerRateThrottle from Partner.rate_limit_per_min.
+    "DEFAULT_THROTTLE_RATES": {"partner": "60/min"},
 }
 
 SIMPLE_JWT = {
@@ -129,6 +147,15 @@ SPECTACULAR_SETTINGS = {
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 CORS_ALLOW_CREDENTIALS = True
 
+# Email — console in dev, SMTP in prod (set EMAIL_BACKEND + EMAIL_HOST etc.).
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Gitako <no-reply@gitako.farm>")
+
 # Celery
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("REDIS_URL", default="redis://localhost:6379/0")
@@ -143,6 +170,15 @@ GITAKO = {
     "SMS_PROVIDER": env("SMS_PROVIDER", default="console"),
     "TERMII_API_KEY": env("TERMII_API_KEY", default=""),
     "TERMII_SENDER_ID": env("TERMII_SENDER_ID", default="Gitako"),
+    # AI co-pilot (M12). "stub" is a deterministic, no-key provider; "claude"
+    # uses the Anthropic API and needs ANTHROPIC_API_KEY. Mirrors the SMS seam.
+    "LLM_PROVIDER": env("LLM_PROVIDER", default="stub"),
+    "ANTHROPIC_API_KEY": env("ANTHROPIC_API_KEY", default=""),
+    "ANTHROPIC_MODEL": env("ANTHROPIC_MODEL", default="claude-opus-4-8"),
+    # Payments (M17 escrow + M18 disbursement). "stub" moves no real money;
+    # "paystack" uses the live API. Mirrors the other provider seams.
+    "PAYMENT_PROVIDER": env("PAYMENT_PROVIDER", default="stub"),
+    "PAYSTACK_SECRET_KEY": env("PAYSTACK_SECRET_KEY", default=""),
     "S3_ENDPOINT_URL": env("S3_ENDPOINT_URL", default=""),
     "S3_ACCESS_KEY": env("S3_ACCESS_KEY", default=""),
     "S3_SECRET_KEY": env("S3_SECRET_KEY", default=""),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
+import '../../data/remote/account_api.dart';
 import '../../shared/widgets/gitako_wordmark.dart';
 import '../../shared/widgets/primary_button.dart';
 import 'onboarding_state.dart';
@@ -24,22 +25,39 @@ const _languages = [
 ];
 
 class LanguageScreen extends ConsumerWidget {
-  const LanguageScreen({super.key});
+  const LanguageScreen({super.key, this.isSettings = false});
+  final bool isSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(onboardingProvider);
+    final me = ref.watch(meProvider).asData?.value;
+    
+    // If in settings, use me?.preferredLanguage as initial
+    final currentLang = isSettings ? (me?.preferredLanguage ?? 'en') : state.language;
+
     return Scaffold(
+      appBar: isSettings ? AppBar(
+        backgroundColor: GitakoColors.background,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+          onPressed: () => context.pop(),
+        ),
+        title: const Text('Change Language', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+      ) : null,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: GitakoSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: GitakoSpacing.sm),
-              const _StepBar(currentStep: 1, totalSteps: 6),
-              const SizedBox(height: GitakoSpacing.lg),
-              const _Pill(label: 'Get started'),
+              if (!isSettings) ...[
+                const SizedBox(height: GitakoSpacing.sm),
+                const _StepBar(currentStep: 1, totalSteps: 6),
+                const SizedBox(height: GitakoSpacing.lg),
+                const _Pill(label: 'Get started'),
+              ],
               const SizedBox(height: GitakoSpacing.md),
               const Text(
                 'Which language do you use?',
@@ -57,21 +75,31 @@ class LanguageScreen extends ConsumerWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: GitakoSpacing.sm),
                   itemBuilder: (context, i) {
                     final lang = _languages[i];
-                    final selected = state.language == lang.code;
+                    final selected = currentLang == lang.code;
                     return _LangCard(
                       lang: lang,
                       selected: selected,
-                      onTap: () => ref.read(onboardingProvider.notifier).setLanguage(lang.code),
+                      onTap: () async {
+                        if (isSettings) {
+                          await ref.read(accountApiProvider).updateMe(preferredLanguage: lang.code);
+                          ref.invalidate(meProvider);
+                          if (context.mounted) context.pop();
+                        } else {
+                          ref.read(onboardingProvider.notifier).setLanguage(lang.code);
+                        }
+                      },
                     );
                   },
                 ),
               ),
-              const SizedBox(height: GitakoSpacing.md),
-              PrimaryButton(
-                label: 'Continue',
-                onPressed: () => context.push('/onboarding/auth-choice'),
-              ),
-              const SizedBox(height: GitakoSpacing.md),
+              if (!isSettings) ...[
+                const SizedBox(height: GitakoSpacing.md),
+                PrimaryButton(
+                  label: 'Continue',
+                  onPressed: () => context.push('/onboarding/auth-choice'),
+                ),
+                const SizedBox(height: GitakoSpacing.md),
+              ],
             ],
           ),
         ),

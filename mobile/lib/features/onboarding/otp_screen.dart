@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
-import '../../data/remote/auth_api.dart';
+import '../../data/remote/api_client.dart';
+import '../../data/remote/auth_api.dart' as api_auth;
 import '../../shared/widgets/numeric_keypad.dart';
 import '../../shared/widgets/otp_input_row.dart';
 import '../../shared/widgets/primary_button.dart';
@@ -65,18 +66,29 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _submit() async {
-    final phone = ref.read(onboardingProvider).phone;
+    final onb = ref.read(onboardingProvider);
+    final recipient = onb.recipient;
+    final channel = onb.authChannel == AuthChannel.phone
+        ? api_auth.AuthChannel.phone
+        : api_auth.AuthChannel.email;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final result = await ref.read(authApiProvider).verifyOtp(phone, _code);
+      final result = await ref
+          .read(api_auth.authApiProvider)
+          .verifyOtp(recipient: recipient, channel: channel, code: _code);
       await ref.read(authControllerProvider.notifier).saveTokens(
-        access: result.access,
-        refresh: result.refresh,
-        userId: result.userId,
-      );
+            access: result.access,
+            refresh: result.refresh,
+            userId: result.userId,
+          );
+      // Remember the recipient under the right key so the next launch's quick
+      // sign-in card can pre-fill. Both keys survive sign-out (the wipe only
+      // clears auth tokens, not these hints).
+      final hintKey = channel == api_auth.AuthChannel.phone ? 'last_phone' : 'last_email';
+      await ref.read(secureStorageProvider).write(key: hintKey, value: recipient);
       if (!mounted) return;
       if (result.isNewUser) {
         context.go('/onboarding/welcome');
@@ -85,7 +97,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       }
     } on DioException catch (e) {
       setState(() {
-        _error = _readError(e) ?? 'Invalid or expired code.';
+        _error = _explain(e);
         _code = '';
       });
     } finally {
@@ -94,9 +106,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _resend() async {
-    final phone = ref.read(onboardingProvider).phone;
+    final onb = ref.read(onboardingProvider);
+    final channel = onb.authChannel == AuthChannel.phone
+        ? api_auth.AuthChannel.phone
+        : api_auth.AuthChannel.email;
     try {
-      await ref.read(authApiProvider).requestOtp(phone);
+      await ref.read(api_auth.authApiProvider).requestOtp(
+            recipient: onb.recipient, channel: channel,
+          );
       _startTimer();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -114,9 +131,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = ref.watch(onboardingProvider).phone;
-    final mode = ref.watch(onboardingProvider).authMode;
-    final isSignup = mode == AuthMode.signup;
+    final onb = ref.watch(onboardingProvider);
+    final recipient = onb.recipient;
+    final isEmail = onb.authChannel == AuthChannel.email;
+    final isSignup = onb.authMode == AuthMode.signup;
     final canResend = _remaining.inSeconds <= 0;
 
     return Scaffold(
@@ -148,8 +166,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                           fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const Text('Verify your phone',
-                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                      Text(isEmail ? 'Verify your email' : 'Verify your phone',
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ],
@@ -166,14 +184,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   children: [
                     const TextSpan(text: 'We just sent it to '),
                     TextSpan(
-                      text: phone,
+                      text: recipient,
                       style: const TextStyle(color: GitakoColors.textPrimary, fontWeight: FontWeight.w600),
                     ),
                     const TextSpan(text: '. '),
                     TextSpan(
-                      text: 'Change number',
+                      text: isEmail ? 'Change email' : 'Change number',
                       style: const TextStyle(color: GitakoColors.brandDeep, fontWeight: FontWeight.w600),
-                      recognizer: null,
                     ),
                   ],
                 ),
@@ -192,9 +209,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   color: GitakoColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(GitakoRadius.md),
                 ),
-                child: const Text(
-                  'FROM SMS · GITAKO\nYour Gitako code is XXXXXX. Do not share with anyone. It expires in 10 minutes.',
-                  style: TextStyle(color: GitakoColors.textSecondary, fontSize: 12, height: 1.4),
+                child: Text(
+                  isEmail
+                      ? 'FROM EMAIL · GITAKO\nCheck your inbox (and spam folder). The code expires in 5 minutes.'
+                      : 'FROM SMS · GITAKO\nYour Gitako code is XXXXXX. Do not share with anyone. It expires in 5 minutes.',
+                  style: const TextStyle(color: GitakoColors.textSecondary, fontSize: 12, height: 1.4),
                 ),
               ),
               const SizedBox(height: GitakoSpacing.md),
@@ -215,7 +234,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 ],
               ),
               const SizedBox(height: GitakoSpacing.sm),
-              Row(
+              if (!isEmail) Row(
                 children: const [
                   Icon(Icons.chat_bubble_outline, color: GitakoColors.brandDeep, size: 16),
                   SizedBox(width: 6),
@@ -242,8 +261,22 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 }
 
-String? _readError(DioException e) {
-  final body = e.response?.data;
-  if (body is Map && body['detail'] is String) return body['detail'] as String;
-  return null;
+String _explain(DioException e) {
+  switch (e.type) {
+    case DioExceptionType.connectionError:
+    case DioExceptionType.connectionTimeout:
+    case DioExceptionType.sendTimeout:
+    case DioExceptionType.receiveTimeout:
+      return "Can't reach the server. Check your connection.";
+    case DioExceptionType.badResponse:
+      final body = e.response?.data;
+      if (body is Map && body['detail'] is String) return body['detail'] as String;
+      return 'Server returned ${e.response?.statusCode}. Try again.';
+    case DioExceptionType.cancel:
+      return 'Request cancelled.';
+    case DioExceptionType.badCertificate:
+      return 'TLS certificate problem.';
+    case DioExceptionType.unknown:
+      return 'Invalid or expired code.';
+  }
 }

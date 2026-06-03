@@ -36,10 +36,11 @@ class AuthChoiceScreen extends ConsumerWidget {
                 primary: true,
                 icon: Icons.eco,
                 title: "I'm new to Gitako",
-                subtitle: 'Create an account, set up my farm',
+                subtitle: 'Create an account with email',
                 onTap: () {
                   ref.read(onboardingProvider.notifier).setAuthMode(AuthMode.signup);
-                  context.push('/onboarding/phone');
+                  ref.read(onboardingProvider.notifier).setAuthChannel(AuthChannel.email);
+                  context.push('/onboarding/email');
                 },
               ),
               const SizedBox(height: GitakoSpacing.sm),
@@ -47,9 +48,23 @@ class AuthChoiceScreen extends ConsumerWidget {
                 primary: false,
                 icon: Icons.person_outline,
                 title: 'I already have an account',
-                subtitle: 'Log in with my phone number',
+                subtitle: 'Log in with email',
                 onTap: () {
                   ref.read(onboardingProvider.notifier).setAuthMode(AuthMode.login);
+                  ref.read(onboardingProvider.notifier).setAuthChannel(AuthChannel.email);
+                  context.push('/onboarding/email');
+                },
+              ),
+              const SizedBox(height: GitakoSpacing.sm),
+              _AuthCard(
+                primary: false,
+                muted: true,
+                icon: Icons.smartphone_outlined,
+                title: 'Use phone instead',
+                subtitle: 'SMS-based sign in (uses network credit)',
+                onTap: () {
+                  ref.read(onboardingProvider.notifier).setAuthMode(AuthMode.login);
+                  ref.read(onboardingProvider.notifier).setAuthChannel(AuthChannel.phone);
                   context.push('/onboarding/phone');
                 },
               ),

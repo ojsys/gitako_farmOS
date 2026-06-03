@@ -1,19 +1,106 @@
 /**
- * Operating overview dashboard.
- *
- * Stub of /screens_download/webdashboard/Commercial _ operating overview.png.
- * KPI cards across the top, enterprise table in the middle, approval queue
- * on the right. Real data wiring comes with the enterprises/finance feature work.
+ * Operating overview — mirrors /screens_download/webdashboard/Commercial _ operating overview.png.
+ * KPI cards across the top, enterprise plan-vs-actual table, planned-task /
+ * approval queue on the right.
  */
+import { useNavigate } from 'react-router-dom';
+
+import {
+  useActivities,
+  useCashPosition,
+  useEnterprises,
+  usePlannedTasks,
+  usePnl,
+} from '../../api/hooks';
+import type { Enterprise, PnlEnterpriseRow } from '../../api/types';
+import { Card, CardHeader } from '../../components/Card';
+import { DataTable, type Column } from '../../components/DataTable';
+import { KpiCard } from '../../components/KpiCard';
+import { PageHeader } from '../../components/PageHeader';
+import { StatusBadge } from '../../components/StatusBadge';
+import { formatNairaCompact, formatRelativeDay, titleCase } from '../../shared/format';
+import { lifecycleTone } from '../../shared/health';
+
+function startOfWeek(): Date {
+  const d = new Date();
+  const day = (d.getDay() + 6) % 7; // Monday = 0
+  d.setDate(d.getDate() - day);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 export function OperatingOverview() {
+  const navigate = useNavigate();
+  const cash = useCashPosition();
+  const pnl = usePnl();
+  const enterprises = useEnterprises();
+  const activities = useActivities();
+  const plannedTasks = usePlannedTasks();
+
+  const liveEnterprises = (enterprises.data ?? []).filter((e) => e.lifecycle_state === 'active');
+  const weekStart = startOfWeek().getTime();
+  const activitiesThisWeek = (activities.data ?? []).filter(
+    (a) => new Date(a.occurred_at).getTime() >= weekStart,
+  ).length;
+  const lateTasks = (plannedTasks.data ?? []).filter((t) => t.status === 'overdue');
+  const upcoming = (plannedTasks.data ?? []).filter((t) => t.status !== 'done').slice(0, 6);
+
+  const pnlByEnt = new Map<string, PnlEnterpriseRow>(
+    (pnl.data?.by_enterprise ?? []).map((r) => [r.enterprise_id, r]),
+  );
+
+  const columns: Column<Enterprise>[] = [
+    {
+      key: 'name',
+      header: 'Enterprise',
+      render: (e) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{e.name}</div>
+          <div style={{ color: 'var(--color-text-secondary)', fontSize: 12 }}>
+            {titleCase(
+              { crop_cycle: 'crop', herd: 'livestock', pond: 'fish', processing_line: 'processing', flock: 'poultry' }[
+                e.type
+              ],
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (e) => <StatusBadge label={titleCase(e.lifecycle_state)} tone={lifecycleTone(e.lifecycle_state)} />,
+    },
+    {
+      key: 'spent',
+      header: 'Spent',
+      align: 'right',
+      render: (e) => formatNairaCompact(pnlByEnt.get(e.id)?.out_kobo ?? 0),
+    },
+    {
+      key: 'revenue',
+      header: 'Revenue',
+      align: 'right',
+      render: (e) => formatNairaCompact(pnlByEnt.get(e.id)?.in_kobo ?? 0),
+    },
+    {
+      key: 'profit',
+      header: 'Profit',
+      align: 'right',
+      render: (e) => {
+        const net = pnlByEnt.get(e.id)?.net_kobo ?? 0;
+        return (
+          <span style={{ color: net < 0 ? 'var(--color-danger)' : 'var(--color-success)', fontWeight: 600 }}>
+            {formatNairaCompact(net)}
+          </span>
+        );
+      },
+    },
+  ];
+
   return (
     <div style={{ padding: 'var(--space-xl)' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--space-md)' }}>
-        <div style={{ color: 'var(--color-text-secondary)', fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase' }}>
-          Lekan Adesina Farms · 2026 wet season
-        </div>
-      </div>
-      <h1 style={{ margin: '4px 0 var(--space-xl)', fontSize: 28, fontWeight: 600 }}>Operating overview</h1>
+      <PageHeader eyebrow="Current season" title="Operating overview" />
 
       <div
         style={{
@@ -23,58 +110,64 @@ export function OperatingOverview() {
           marginBottom: 'var(--space-xl)',
         }}
       >
-        <KpiCard label="Cash position" value="—" hint="connect a Money account" />
-        <KpiCard label="Season profit · projected" value="—" hint="needs enterprise P&L" />
-        <KpiCard label="Live enterprises" value="0" hint="add a crop or flock to start" />
-        <KpiCard label="Activities this week" value="0" hint="0 late" />
+        <KpiCard
+          label="Cash position"
+          value={cash.data ? formatNairaCompact(cash.data.total_kobo) : '—'}
+          hint={`${cash.data?.by_account.length ?? 0} accounts`}
+        />
+        <KpiCard
+          label="Season profit"
+          value={pnl.data ? formatNairaCompact(pnl.data.net_kobo) : '—'}
+          tone={pnl.data && pnl.data.net_kobo < 0 ? 'negative' : 'positive'}
+          hint="income − expense, all enterprises"
+        />
+        <KpiCard
+          label="Live enterprises"
+          value={liveEnterprises.length}
+          hint={`${enterprises.data?.length ?? 0} total`}
+        />
+        <KpiCard label="Activities this week" value={activitiesThisWeek} hint={`${lateTasks.length} late`} />
       </div>
 
-      <Card>
-        <CardHeader title="Enterprises" subtitle="Plan vs. actual · current season" />
-        <EmptyState message="No enterprises yet. Add one from the mobile app to populate this view." />
-      </Card>
-    </div>
-  );
-}
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 'var(--space-lg)' }}>
+        <Card padding="lg">
+          <CardHeader title="Enterprises" subtitle="Plan vs. actual · current season" />
+          <DataTable
+            columns={columns}
+            rows={enterprises.data ?? []}
+            rowKey={(e) => e.id}
+            emptyMessage="No enterprises yet. Add one to populate this view."
+            onRowClick={(e) => navigate(`/enterprises/${e.id}`)}
+          />
+        </Card>
 
-function KpiCard({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <Card padding="lg">
-      <div style={{ color: 'var(--color-text-secondary)', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 }}>{label}</div>
-      <div style={{ fontSize: 26, fontWeight: 600, margin: '6px 0 4px' }}>{value}</div>
-      <div style={{ color: 'var(--color-text-secondary)', fontSize: 12 }}>{hint}</div>
-    </Card>
-  );
-}
-
-function Card({ children, padding = 'lg' }: { children: React.ReactNode; padding?: 'md' | 'lg' }) {
-  return (
-    <div
-      style={{
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: `var(--space-${padding})`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function CardHeader({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div style={{ marginBottom: 'var(--space-md)' }}>
-      <div style={{ fontSize: 16, fontWeight: 600 }}>{title}</div>
-      {subtitle && <div style={{ color: 'var(--color-text-secondary)', fontSize: 13 }}>{subtitle}</div>}
-    </div>
-  );
-}
-
-function EmptyState({ message }: { message: string }) {
-  return (
-    <div style={{ color: 'var(--color-text-secondary)', padding: 'var(--space-xl) 0', textAlign: 'center' }}>
-      {message}
+        <Card padding="lg">
+          <CardHeader title="Awaiting attention" subtitle="Upcoming & overdue tasks" />
+          {upcoming.length === 0 ? (
+            <div style={{ color: 'var(--color-text-secondary)', fontSize: 13 }}>Nothing due right now.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+              {upcoming.map((t, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{t.label}</div>
+                    <div style={{ color: 'var(--color-text-secondary)', fontSize: 12 }}>{t.enterprise_name}</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <StatusBadge
+                      label={t.status === 'overdue' ? 'Overdue' : 'Due'}
+                      tone={t.status === 'overdue' ? 'danger' : 'warning'}
+                    />
+                    <div style={{ color: 'var(--color-text-secondary)', fontSize: 11, marginTop: 2 }}>
+                      {formatRelativeDay(t.target_date)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

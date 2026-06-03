@@ -1,9 +1,15 @@
-"""Phone-OTP authentication endpoints.
+"""OTP authentication — works via SMS (phone) or email.
 
-Flow:
-  1. Client POSTs phone to /api/auth/otp/request → server issues OTP, sends via SMS.
-  2. Client POSTs phone + code to /api/auth/otp/verify → server returns JWT pair.
-  3. Refresh via /api/auth/token/refresh (standard SimpleJWT view).
+Flow (channel is implicit: client sends `phone` or `email`):
+  1. POST /api/auth/otp/request  with phone OR email → server issues a 6-digit
+     OTP and dispatches via the matching channel.
+  2. POST /api/auth/otp/verify   with the same identifier + code → JWT pair.
+  3. POST /api/auth/token/refresh — standard SimpleJWT.
+
+User accounts are deduplicated by the channel that signed them up:
+  - phone   → unique on `User.phone`
+  - email   → unique on `User.email`
+A future "link accounts" flow can merge them; for v1 they're separate users.
 """
 from __future__ import annotations
 
@@ -19,6 +25,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .email import send_email_otp
 from .models import OtpCode, User
 from .serializers import (
     MeSerializer,
@@ -31,6 +38,13 @@ from .sms import get_provider
 MAX_ATTEMPTS = 5
 
 
+def _recipient(phone: str, email: str) -> tuple[str, str]:
+    """Return (channel, recipient) — both normalized."""
+    if phone:
+        return OtpCode.CHANNEL_SMS, phone
+    return OtpCode.CHANNEL_EMAIL, email
+
+
 class OtpRequestView(APIView):
     permission_classes = [AllowAny]
 
@@ -38,18 +52,23 @@ class OtpRequestView(APIView):
     def post(self, request):
         ser = OtpRequestSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        phone = ser.validated_data["phone"]
+        channel, recipient = _recipient(ser.validated_data["phone"], ser.validated_data["email"])
 
         window_start = timezone.now() - timedelta(hours=1)
-        recent = OtpCode.objects.filter(phone=phone, created_at__gte=window_start).count()
+        recent = OtpCode.objects.filter(
+            recipient=recipient, channel=channel, created_at__gte=window_start,
+        ).count()
         if recent >= settings.GITAKO["OTP_RATE_LIMIT_PER_HOUR"]:
             return Response(
                 {"detail": "Too many OTP requests. Try again later."},
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-        otp = OtpCode.issue(phone=phone)
-        get_provider().send_otp(phone=phone, code=otp.code)
+        otp = OtpCode.issue(recipient=recipient, channel=channel)
+        if channel == OtpCode.CHANNEL_SMS:
+            get_provider().send_otp(phone=recipient, code=otp.code)
+        else:
+            send_email_otp(email=recipient, code=otp.code)
         return Response(status=status.HTTP_202_ACCEPTED)
 
 
@@ -60,44 +79,54 @@ class OtpVerifyView(APIView):
     def post(self, request):
         ser = OtpVerifySerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        phone = ser.validated_data["phone"]
+        channel, recipient = _recipient(ser.validated_data["phone"], ser.validated_data["email"])
         code = ser.validated_data["code"]
 
         otp = (
-            OtpCode.objects.filter(phone=phone, purpose=OtpCode.PURPOSE_LOGIN)
+            OtpCode.objects.filter(
+                recipient=recipient, channel=channel, purpose=OtpCode.PURPOSE_LOGIN,
+            )
             .order_by("-created_at")
             .first()
         )
         if otp is None or otp.is_consumed or otp.is_expired:
-            return Response({"detail": "Invalid or expired code."}, status=status.HTTP_400_BAD_REQUEST)
-
+            return Response({"detail": "Invalid or expired code."},
+                            status=status.HTTP_400_BAD_REQUEST)
         if otp.attempts >= MAX_ATTEMPTS:
-            return Response(
-                {"detail": "Too many attempts. Request a new code."},
-                status=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
-
+            return Response({"detail": "Too many attempts. Request a new code."},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
         if otp.code != code:
             otp.attempts += 1
             otp.save(update_fields=["attempts"])
-            return Response({"detail": "Invalid or expired code."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "Invalid or expired code."},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             otp.mark_consumed()
-            user, created = User.objects.get_or_create(phone=phone)
+            if channel == OtpCode.CHANNEL_SMS:
+                user, created = User.objects.get_or_create(phone=recipient)
+            else:
+                # Email path: dedupe on email. Phone stays empty for these
+                # users until they later add one in their profile.
+                user = User.objects.filter(email__iexact=recipient).first()
+                if user is None:
+                    user = User.objects.create_user(phone="", email=recipient)
+                    created = True
+                else:
+                    created = False
             if not user.is_active:
-                return Response({"detail": "Account disabled."}, status=status.HTTP_403_FORBIDDEN)
+                return Response({"detail": "Account disabled."},
+                                status=status.HTTP_403_FORBIDDEN)
             user.last_login = timezone.now()
             user.save(update_fields=["last_login"])
 
         refresh = RefreshToken.for_user(user)
-        payload = {
+        return Response(TokenPairSerializer({
             "access": str(refresh.access_token),
             "refresh": str(refresh),
             "user_id": str(user.id),
             "is_new_user": created,
-        }
-        return Response(TokenPairSerializer(payload).data)
+        }).data)
 
 
 class MeView(APIView):

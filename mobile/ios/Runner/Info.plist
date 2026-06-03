@@ -45,5 +45,24 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- Allow plain HTTP to local-network hosts (Django dev server on the host).
+	     Production traffic still goes over HTTPS — this only permits HTTP to
+	     LAN / localhost IPs, which is the minimum needed for dev. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<!-- Permission reasons shown in system prompts. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Gitako uses your location to mark where farm activities happen and to fetch local weather.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos as evidence of activities (planting, harvest, mortality, receipts).</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Speak activities instead of typing — Gitako turns your voice into a record.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Attach photos from your library as activity evidence.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Convert your voice notes into searchable activity records.</string>
 </dict>
 </plist>

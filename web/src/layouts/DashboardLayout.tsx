@@ -1,10 +1,24 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+
+import { useFarms } from '../api/hooks';
+import { clearSession } from '../auth/auth';
+import { NotificationBell } from '../components/NotificationBell';
+import { useFarmContext } from '../farm/FarmContext';
 
 /**
  * Dashboard chrome — left rail + top bar + content slot.
  * Modeled on /screens_download/webdashboard/Commercial _ operating overview.png.
  */
 export function DashboardLayout() {
+  const navigate = useNavigate();
+  const { farmId, setFarm } = useFarmContext();
+  const { data: farms = [] } = useFarms();
+
+  function signOut() {
+    clearSession();
+    navigate('/login', { replace: true });
+  }
+
   return (
     <div
       style={{
@@ -27,16 +41,49 @@ export function DashboardLayout() {
       >
         <Link
           to="/"
-          style={{
-            color: 'var(--color-brand)',
-            textDecoration: 'none',
-            fontWeight: 700,
-            fontSize: 18,
-          }}
+          style={{ color: 'var(--color-brand)', textDecoration: 'none', fontWeight: 700, fontSize: 18 }}
         >
           Gitako <span style={{ color: 'var(--color-text-secondary)', fontWeight: 400, fontSize: 12 }}>v0.1</span>
         </Link>
-        <div style={{ color: 'var(--color-text-secondary)' }}>Lekan Adesina Farms · 2026 wet season</div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-lg)' }}>
+          {farms.length > 0 && (
+            <select
+              value={farmId ?? ''}
+              onChange={(e) => setFarm(e.target.value)}
+              aria-label="Active farm"
+              style={{
+                padding: '6px 10px',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--color-border)',
+                background: 'var(--color-surface)',
+                color: 'var(--color-text)',
+                fontSize: 13,
+              }}
+            >
+              {farms.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <NotificationBell />
+          <button
+            onClick={signOut}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--color-border)',
+              background: 'transparent',
+              color: 'var(--color-text-secondary)',
+              cursor: 'pointer',
+              fontSize: 13,
+            }}
+          >
+            Sign out
+          </button>
+        </div>
       </header>
 
       <nav
@@ -56,6 +103,8 @@ export function DashboardLayout() {
         <NavItem to="/money" label="Money" />
         <NavItem to="/team" label="Team" />
         <NavItem to="/reports" label="Reports" />
+        <NavItem to="/copilot" label="Co-Pilot" />
+        <NavItem to="/marketplace" label="Marketplace" />
       </nav>
 
       <main style={{ background: 'var(--color-bg)', overflow: 'auto' }}>

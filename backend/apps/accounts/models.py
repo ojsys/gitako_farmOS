@@ -20,9 +20,12 @@ class UserManager(BaseUserManager):
     use_in_migrations = True
 
     def _create_user(self, phone: str, password: str | None, **extra_fields):
-        if not phone:
-            raise ValueError("Phone number is required")
-        user = self.model(phone=phone, **extra_fields)
+        # phone OR email is required (we no longer reject blank phone, since
+        # email-channel users have none — but at least one must be set).
+        email = extra_fields.get("email") or ""
+        if not phone and not email:
+            raise ValueError("phone or email is required")
+        user = self.model(phone=phone or "", **extra_fields)
         if password:
             user.set_password(password)
         else:
@@ -30,7 +33,7 @@ class UserManager(BaseUserManager):
         user.save(using=self._db)
         return user
 
-    def create_user(self, phone: str, password: str | None = None, **extra_fields):
+    def create_user(self, phone: str = "", password: str | None = None, **extra_fields):
         extra_fields.setdefault("is_staff", False)
         extra_fields.setdefault("is_superuser", False)
         return self._create_user(phone, password, **extra_fields)
@@ -45,8 +48,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     """Phone-first user. Email optional, password optional (OTP is the default channel)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    phone = models.CharField(max_length=20, unique=True, db_index=True)
-    email = models.EmailField(blank=True, null=True)
+    # Either phone or email is required, both are allowed. Uniqueness is
+    # enforced via partial indexes below so blank values don't collide.
+    phone = models.CharField(max_length=20, blank=True, default="", db_index=True)
+    email = models.EmailField(blank=True, null=True, db_index=True)
     full_name = models.CharField(max_length=150, blank=True)
     preferred_language = models.CharField(max_length=8, default="en")
     totp_secret = models.CharField(max_length=64, blank=True)
@@ -62,6 +67,16 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         ordering = ["-date_joined"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["phone"], condition=models.Q(phone__gt=""),
+                name="uniq_user_phone_when_set",
+            ),
+            models.UniqueConstraint(
+                fields=["email"], condition=models.Q(email__isnull=False),
+                name="uniq_user_email_when_set",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.phone
@@ -74,18 +89,32 @@ def _generate_otp_code() -> str:
 
 
 class OtpCode(models.Model):
-    """One-time passcode for phone login.
+    """One-time passcode for login.
 
+    Supports two channels: SMS-to-phone and email. The lookup column we use to
+    find/match a code is `recipient` — for backwards compatibility we keep the
+    legacy `phone` column populated when the channel is SMS.
     Codes are short-lived (settings.GITAKO['OTP_TTL_SECONDS']) and single-use.
-    Rate limiting is enforced at the view layer.
     """
 
     PURPOSE_LOGIN = "login"
     PURPOSE_VERIFY = "verify"
     PURPOSE_CHOICES = [(PURPOSE_LOGIN, "Login"), (PURPOSE_VERIFY, "Verify")]
 
+    CHANNEL_SMS = "sms"
+    CHANNEL_EMAIL = "email"
+    CHANNEL_CHOICES = [(CHANNEL_SMS, "SMS"), (CHANNEL_EMAIL, "Email")]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    phone = models.CharField(max_length=20, db_index=True)
+    # `phone` retained for back-compat — the canonical lookup is `recipient`.
+    phone = models.CharField(max_length=20, db_index=True, blank=True)
+    recipient = models.CharField(
+        max_length=255, db_index=True, default="",
+        help_text="Phone (E.164) for SMS, email address for email.",
+    )
+    channel = models.CharField(
+        max_length=8, choices=CHANNEL_CHOICES, default=CHANNEL_SMS,
+    )
     code = models.CharField(max_length=8)
     purpose = models.CharField(max_length=16, choices=PURPOSE_CHOICES, default=PURPOSE_LOGIN)
     consumed_at = models.DateTimeField(null=True, blank=True)
@@ -95,14 +124,18 @@ class OtpCode(models.Model):
 
     class Meta:
         indexes = [
+            models.Index(fields=["recipient", "channel", "purpose", "-created_at"]),
             models.Index(fields=["phone", "purpose", "-created_at"]),
         ]
 
     @classmethod
-    def issue(cls, *, phone: str, purpose: str = PURPOSE_LOGIN) -> "OtpCode":
+    def issue(cls, *, recipient: str, channel: str = CHANNEL_SMS,
+              purpose: str = PURPOSE_LOGIN) -> "OtpCode":
         ttl = settings.GITAKO["OTP_TTL_SECONDS"]
         return cls.objects.create(
-            phone=phone,
+            recipient=recipient,
+            phone=recipient if channel == cls.CHANNEL_SMS else "",
+            channel=channel,
             code=_generate_otp_code(),
             purpose=purpose,
             expires_at=timezone.now() + timedelta(seconds=ttl),

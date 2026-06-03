@@ -4,13 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 
 /**
- * Phone-OTP login. Two-step: request → verify.
+ * Email-OTP login. Two-step: request → verify.
  * Backend endpoints: /api/auth/otp/request, /api/auth/otp/verify.
  */
 export function LoginPage() {
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
+  const [step, setStep] = useState<'email' | 'code'>('email');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -20,7 +20,7 @@ export function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      await api.post('/api/auth/otp/request', { phone });
+      await api.post('/api/auth/otp/request', { email, phone: '' });
       setStep('code');
     } catch (err) {
       setError(extractError(err));
@@ -34,7 +34,7 @@ export function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      const { data } = await api.post('/api/auth/otp/verify', { phone, code });
+      const { data } = await api.post('/api/auth/otp/verify', { email, phone: '', code });
       localStorage.setItem('access_token', data.access);
       localStorage.setItem('refresh_token', data.refresh);
       navigate('/', { replace: true });
@@ -55,7 +55,7 @@ export function LoginPage() {
       }}
     >
       <form
-        onSubmit={step === 'phone' ? requestCode : verifyCode}
+        onSubmit={step === 'email' ? requestCode : verifyCode}
         style={{
           background: 'var(--color-surface)',
           padding: 'var(--space-xxl)',
@@ -70,22 +70,22 @@ export function LoginPage() {
         <div>
           <div style={{ color: 'var(--color-brand)', fontWeight: 700, fontSize: 22 }}>Gitako</div>
           <h1 style={{ margin: '8px 0 0', fontSize: 22, fontWeight: 600 }}>
-            {step === 'phone' ? 'Sign in to your farm' : 'Enter the code we sent'}
+            {step === 'email' ? 'Sign in to your farm' : 'Enter the code we sent'}
           </h1>
           <p style={{ color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>
-            {step === 'phone'
-              ? "We'll text you a 6-digit code."
-              : `Sent to ${phone}.`}
+            {step === 'email'
+              ? "We'll send you a 6-digit code."
+              : `Sent to ${email}.`}
           </p>
         </div>
 
-        {step === 'phone' ? (
+        {step === 'email' ? (
           <Field
-            label="Phone number"
-            value={phone}
-            onChange={setPhone}
-            placeholder="+234 801 234 5678"
-            type="tel"
+            label="Email address"
+            value={email}
+            onChange={setEmail}
+            placeholder="farmer@example.com"
+            type="email"
             autoFocus
           />
         ) : (
@@ -114,16 +114,16 @@ export function LoginPage() {
             cursor: busy ? 'wait' : 'pointer',
           }}
         >
-          {step === 'phone' ? 'Send code' : 'Continue'}
+          {step === 'email' ? 'Send code' : 'Continue'}
         </button>
 
         {step === 'code' && (
           <button
             type="button"
-            onClick={() => setStep('phone')}
+            onClick={() => setStep('email')}
             style={{ background: 'none', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer' }}
           >
-            Use a different number
+            Use a different email
           </button>
         )}
       </form>

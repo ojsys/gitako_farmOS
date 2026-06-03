@@ -19,8 +19,14 @@ def user(db):
 
 
 @pytest.fixture
-def tenant_id():
-    return uuid.uuid4()
+def tenant_id(user):
+    """Real tenant — backed by a Farm with the user as owner so the
+    permission policy can resolve a role.
+    """
+    from apps.farms.models import Farm, StaffMembership
+    farm = Farm.objects.create(name="Test Farm", owner=user)
+    StaffMembership.objects.create(user=user, farm=farm, role=StaffMembership.ROLE_OWNER)
+    return farm.id
 
 
 @pytest.fixture
@@ -136,10 +142,14 @@ def test_push_requires_tenant_header(api_client, user):
     assert resp.status_code == 400
 
 
-def test_push_rejects_unregistered_table(authed_client):
-    resp = _push(authed_client, [{"table": "not_real", "row_id": str(uuid.uuid4()),
-                                    "op": "insert", "payload": {}, "client_seq": 1}])
-    assert resp.status_code == 400
+def test_push_unregistered_table_acknowledged_as_noop(authed_client):
+    # An op for a table the server doesn't sync is acknowledged (accepted no-op)
+    # so the client drops it — it must NOT 400 the batch and wedge all sync.
+    row_id = str(uuid.uuid4())
+    resp = _push(authed_client, [{"table": "not_real", "row_id": row_id,
+                                  "op": "insert", "payload": {}, "client_seq": 1}])
+    assert resp.status_code == 200, resp.content
+    assert resp.json()["accepted"][0]["row_id"] == row_id
 
 
 def test_idempotent_insert_with_same_client_seq(authed_client):
@@ -150,3 +160,32 @@ def test_idempotent_insert_with_same_client_seq(authed_client):
     resp = _push(authed_client, [op])
     assert resp.status_code == 200
     assert SyncNote.objects.filter(pk=row_id).count() == 1
+
+
+def test_push_unregistered_table_is_acknowledged_not_500(authed_client):
+    """A queued op for a table the server doesn't sync (e.g. an obsolete client
+    table) must be accepted as a no-op so the client drops it — never 400 the
+    whole batch and wedge all syncing."""
+    row_id = str(uuid.uuid4())
+    resp = _push(authed_client, [
+        {"table": "farms_party", "row_id": row_id, "op": "insert",
+         "payload": {"name": "Dr. Tunde"}, "client_seq": 1},
+    ])
+    assert resp.status_code == 200, resp.content
+    assert resp.json()["accepted"][0]["row_id"] == row_id
+
+
+def test_push_unknown_table_does_not_block_good_ops(authed_client):
+    """A bad op alongside a good one shouldn't roll back the good one."""
+    bad = str(uuid.uuid4())
+    good = str(uuid.uuid4())
+    resp = _push(authed_client, [
+        {"table": "farms_party", "row_id": bad, "op": "insert",
+         "payload": {}, "client_seq": 1},
+        {"table": "sync_note", "row_id": good, "op": "insert",
+         "payload": {"title": "ok"}, "client_seq": 1},
+    ])
+    assert resp.status_code == 200, resp.content
+    accepted = {a["row_id"] for a in resp.json()["accepted"]}
+    assert bad in accepted and good in accepted
+    assert SyncNote.objects.filter(pk=good).exists()

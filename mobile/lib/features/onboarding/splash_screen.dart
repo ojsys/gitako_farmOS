@@ -1,25 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
+import '../../data/remote/api_client.dart';
 
 /// Splash matching /screens_download/onboarding_splash_done/_ Splash.png.
-/// Soft green gradient, Gitako wordmark with subtle highlight, tagline,
-/// version footer. Auto-advances to language picker.
-class SplashScreen extends StatefulWidget {
+///
+/// On launch we read the JWT from secure storage in parallel with the brand
+/// dwell. If the user is already signed in, skip onboarding and go straight
+/// to home. If their token later turns out to be invalid (401), the api
+/// interceptor will clear it and the next launch will fall back to login.
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted) context.go('/onboarding/language');
-    });
+    _route();
+  }
+
+  Future<void> _route() async {
+    final storage = ref.read(secureStorageProvider);
+    final results = await Future.wait([
+      Future<void>.delayed(const Duration(milliseconds: 1200)),
+      storage.read(key: 'access_token'),
+    ]);
+    if (!mounted) return;
+    final token = results[1] as String?;
+    if (token != null && token.isNotEmpty) {
+      context.go('/home');
+    } else {
+      context.go('/onboarding/language');
+    }
   }
 
   @override
@@ -39,7 +57,6 @@ class _SplashScreenState extends State<SplashScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Wordmark with a soft halo behind it.
                   Stack(
                     alignment: Alignment.center,
                     children: [
@@ -64,10 +81,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   const SizedBox(height: GitakoSpacing.xl),
                   const Text(
                     'The farm OS for African farms',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: GitakoColors.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 14, color: GitakoColors.textSecondary),
                   ),
                 ],
               ),

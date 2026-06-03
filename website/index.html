@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gitako — Run your whole farm from your phone, even offline</title>
+  <meta name="description" content="Gitako is the farm operating system for Africa. Record activities by voice, auto-generate GAP calendars, track money and P&L, and manage crops, poultry, livestock & fish — offline-first on any Android." />
+  <meta name="theme-color" content="#1F5A38" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Gitako — Farm OS for Africa" />
+  <meta property="og:description" content="Run your whole farm from your phone, even offline. Record, plan, and know your real cost, yield and profit." />
+  <meta property="og:image" content="assets/screens/today.png" />
+
+  <link rel="icon" type="image/png" href="assets/gitako-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ░░ NAV ░░ -->
+  <header class="nav" id="nav">
+    <div class="container nav__inner">
+      <a class="nav__brand" href="#top" aria-label="Gitako home">
+        <img src="assets/gitako-logo.png" alt="Gitako" class="nav__logo" />
+      </a>
+      <nav class="nav__links" id="navLinks">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#audience">Who it's for</a>
+        <a href="#faq">FAQ</a>
+        <a class="btn btn--sm" href="#download">Get the app</a>
+      </nav>
+      <button class="nav__toggle" id="navToggle" aria-label="Menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ░░ HERO ░░ -->
+    <section class="hero">
+      <div class="container hero__grid">
+        <div class="hero__copy reveal">
+          <span class="eyebrow">🌿 The Farm OS for Africa</span>
+          <h1>Run your whole farm<br />from your phone —<br /><span class="hl">even offline.</span></h1>
+          <p class="lead">
+            Record what happens on the farm by voice, get an automatic work calendar,
+            and always know your real cost, yield and profit. Built for smallholders,
+            commercial farms and cooperatives.
+          </p>
+          <div class="hero__cta">
+            <a class="btn btn--lg" href="#download">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 16l-5-5 1.4-1.4L11 12.2V4h2v8.2l2.6-2.6L17 11l-5 5zm-7 4v-2h14v2H5z"/></svg>
+              Download for Android
+            </a>
+            <a class="btn btn--ghost btn--lg" href="#how">See how it works</a>
+          </div>
+          <p class="hero__note">Works on any Android • English · Hausa · Yorùbá · Igbo · Pidgin</p>
+        </div>
+
+        <div class="hero__art reveal">
+          <div class="phone phone--hero">
+            <div class="phone__notch"></div>
+            <img src="assets/screens/today.png" alt="Gitako — Today's farm work" />
+          </div>
+          <div class="floatcard floatcard--a">
+            <span class="dot dot--green"></span> 22 of 28 tasks done today
+          </div>
+          <div class="floatcard floatcard--b">
+            <strong>FCR 1.72</strong><br /><span class="muted">Pen 3 · on track</span>
+          </div>
+          <div class="floatcard floatcard--c">
+            <span class="muted">Profit this season</span><br /><strong>₦1,925,500</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░░ TRUST BAR ░░ -->
+    <section class="trust">
+      <div class="container trust__grid">
+        <div class="trust__item"><strong>Offline‑first</strong><span>Log a week off‑grid; it syncs on its own</span></div>
+        <div class="trust__item"><strong>5 languages</strong><span>Speak in your language</span></div>
+        <div class="trust__item"><strong>&lt; 3s start</strong><span>Fast on low‑end phones</span></div>
+        <div class="trust__item"><strong>&lt; 30 MB</strong><span>Light download, light data</span></div>
+      </div>
+    </section>
+
+    <!-- ░░ FEATURES ░░ -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section__head reveal">
+          <span class="eyebrow eyebrow--center">Everything the farm needs</span>
+          <h2>One app for the whole operation</h2>
+          <p class="section__sub">Crops, poultry, livestock, fish and processing — recording, planning, money and people, all in one place.</p>
+        </div>
+
+        <div class="features">
+          <article class="feature reveal">
+            <div class="feature__ic">🎙️</div>
+            <h3>Record by voice</h3>
+            <p>Hold the mic and say what you did — “fed 120 kg, 3 birds died.” Gitako fills in the activity for you, with a photo and GPS if you want.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="feature__ic">📅</div>
+            <h3>Auto work calendar</h3>
+            <p>Pick a crop and planting date and Gitako generates the full GAP schedule — every task, dated and assignable to your farm hands.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="feature__ic">💰</div>
+            <h3>Money &amp; P&amp;L</h3>
+            <p>Track cash on the farm, income and expenses, and see profit per enterprise — auto cost estimates included so you start with a real budget.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="feature__ic">🐔</div>
+            <h3>Livestock intelligence</h3>
+            <p>Breed targets, weight curves, FCR and mortality vs plan, and a projected revenue/profit for every batch — broilers, layers, herds and ponds.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="feature__ic">📶</div>
+            <h3>Works fully offline</h3>
+            <p>Record 100+ activities with no signal. Everything is saved on the phone and syncs safely the moment you’re back online.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="feature__ic">👥</div>
+            <h3>Your whole team</h3>
+            <p>Invite staff, supervisors and your vet or extension officer. Assign tasks, control who can do what, and keep one source of truth.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░░ HOW IT WORKS ░░ -->
+    <section class="section section--alt" id="how">
+      <div class="container">
+        <div class="section__head reveal">
+          <span class="eyebrow eyebrow--center">The loop that grows profit</span>
+          <h2>Plan → Do → Evaluate</h2>
+          <p class="section__sub">Gitako closes the loop most farms never close: you plan a season, record what really happens, then see exactly how it went.</p>
+        </div>
+
+        <div class="steps">
+          <div class="step reveal">
+            <div class="step__num">1</div>
+            <div class="phone">
+              <div class="phone__notch"></div>
+              <img src="assets/screens/record.png" alt="Record an activity by voice" loading="lazy" />
+            </div>
+            <h3>Record</h3>
+            <p>Tap or talk to log feeding, planting, spraying, sales — in seconds, in the field, online or off.</p>
+          </div>
+          <div class="step reveal">
+            <div class="step__num">2</div>
+            <div class="phone">
+              <div class="phone__notch"></div>
+              <img src="assets/screens/plan.png" alt="Plan a season with budget" loading="lazy" />
+            </div>
+            <h3>Plan</h3>
+            <p>Auto‑generated tasks and a cost breakdown give you a budget and a target before the season starts.</p>
+          </div>
+          <div class="step reveal">
+            <div class="step__num">3</div>
+            <div class="phone">
+              <div class="phone__notch"></div>
+              <img src="assets/screens/evaluate.png" alt="Evaluate — how did it go" loading="lazy" />
+            </div>
+            <h3>Evaluate</h3>
+            <p>“You planned ₦2.19m, you made ₦1.93m.” See what went off‑track and why — and do better next season.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░░ DEEP DIVE ROWS ░░ -->
+    <section class="section">
+      <div class="container">
+
+        <div class="split reveal">
+          <div class="split__text">
+            <span class="eyebrow">Livestock</span>
+            <h2>Know each batch like a pro</h2>
+            <p>Open any pen and see it heading: alive birds, mortality and FCR against breed‑standard targets, a live weight curve, and a projected revenue and profit. Gitako warns you early — “FCR running 4% above target, you’ll lose ₦125k vs plan.”</p>
+            <ul class="ticks">
+              <li>Cobb 500 &amp; Ross 308 breed standards built in</li>
+              <li>Actual‑vs‑target weight curve, days on feed</li>
+              <li>Projected revenue, profit and plan variance</li>
+            </ul>
+          </div>
+          <div class="split__art">
+            <div class="phone"><div class="phone__notch"></div><img src="assets/screens/livestock.png" alt="Broiler batch detail" loading="lazy" /></div>
+          </div>
+        </div>
+
+        <div class="split split--reverse reveal">
+          <div class="split__text">
+            <span class="eyebrow">Money</span>
+            <h2>Money that finally adds up</h2>
+            <p>Every sale and expense rolls up into cash on the farm and profit per enterprise — instantly, even offline. Made a mistake? Edit or delete the entry and every figure updates with it.</p>
+            <ul class="ticks">
+              <li>Cash position across all your accounts</li>
+              <li>Profit &amp; loss per crop, flock, herd or pond</li>
+              <li>Auto cost estimates so budgets aren’t guesswork</li>
+            </ul>
+          </div>
+          <div class="split__art">
+            <div class="phone"><div class="phone__notch"></div><img src="assets/screens/money.png" alt="Money — cash and P&L" loading="lazy" /></div>
+          </div>
+        </div>
+
+        <div class="split reveal">
+          <div class="split__text">
+            <span class="eyebrow">Offline‑first</span>
+            <h2>Built for real African networks</h2>
+            <p>No signal in the field? No problem. Gitako stores everything on the phone and syncs the moment you reconnect — with conflict handling so nothing is ever lost or double‑counted.</p>
+            <ul class="ticks">
+              <li>Record for days with zero connectivity</li>
+              <li>Safe background sync with the server</li>
+              <li>SMS &amp; in‑app reminders — no Firebase needed</li>
+            </ul>
+          </div>
+          <div class="split__art">
+            <div class="phone"><div class="phone__notch"></div><img src="assets/screens/offline.png" alt="Offline mode sync" loading="lazy" /></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ░░ WEB DASHBOARD ░░ -->
+    <section class="section section--dark">
+      <div class="container split split--reverse reveal">
+        <div class="split__text">
+          <span class="eyebrow eyebrow--light">Web dashboard</span>
+          <h2>Oversight for co‑ops &amp; commercial farms</h2>
+          <p>Managers, cooperatives and schemes get a read‑rich web dashboard: an operating overview across enterprises, farmer rosters, approvals and credit scorecards — powered by the same data the field team records.</p>
+          <a class="btn btn--light" href="#download">Talk to us about teams</a>
+        </div>
+        <div class="split__art">
+          <div class="browser">
+            <div class="browser__bar"><span></span><span></span><span></span></div>
+            <img src="assets/screens/dashboard.png" alt="Gitako web dashboard" loading="lazy" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░░ AUDIENCE ░░ -->
+    <section class="section section--alt" id="audience">
+      <div class="container">
+        <div class="section__head reveal">
+          <span class="eyebrow eyebrow--center">Built for everyone on the farm</span>
+          <h2>Who Gitako is for</h2>
+        </div>
+        <div class="audience">
+          <div class="aud reveal"><div class="aud__ic">🧑🏾‍🌾</div><h3>Smallholders</h3><p>Track your maize, cassava or poultry and finally see your real cost and profit.</p></div>
+          <div class="aud reveal"><div class="aud__ic">🚜</div><h3>Commercial farms</h3><p>Many blocks, many flocks, staff and money — managed from one place.</p></div>
+          <div class="aud reveal"><div class="aud__ic">🤝</div><h3>Cooperatives</h3><p>Roster farmers, push protocols, approve activities and score performance.</p></div>
+          <div class="aud reveal"><div class="aud__ic">🩺</div><h3>Vets &amp; officers</h3><p>Visit, advise and record for the farmers you support — with their consent.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░░ FAQ ░░ -->
+    <section class="section" id="faq">
+      <div class="container container--narrow">
+        <div class="section__head reveal">
+          <span class="eyebrow eyebrow--center">Questions</span>
+          <h2>Frequently asked</h2>
+        </div>
+        <div class="faq">
+          <details class="reveal"><summary>Does it work without internet?</summary><p>Yes. Gitako is offline‑first — you can record activities, money and everything else with no signal for days. It syncs automatically when you reconnect.</p></details>
+          <details class="reveal"><summary>What phones does it run on?</summary><p>Any modern Android phone. The app is under 30&nbsp;MB and starts in under 3 seconds even on entry‑level devices like the Tecno Spark.</p></details>
+          <details class="reveal"><summary>Which languages are supported?</summary><p>Voice recording understands English, Hausa, Yorùbá, Igbo and Nigerian Pidgin, and the interface speaks your language too.</p></details>
+          <details class="reveal"><summary>What can I manage with it?</summary><p>Crops, poultry, livestock (cattle, goats, sheep, pigs), fish ponds and agro‑processing — plus inventory, money, tasks and your team.</p></details>
+          <details class="reveal"><summary>How do I install the APK?</summary><p>Download the file below, open it on your phone, and allow installs from your browser if prompted. A Google Play release is on the way.</p></details>
+          <details class="reveal"><summary>Is my data safe?</summary><p>Your records live on your device and on your own farm’s account on the server. Team access is role‑based, and partner access is consent‑gated and audited.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░░ DOWNLOAD CTA ░░ -->
+    <section class="cta" id="download">
+      <div class="container cta__inner reveal">
+        <h2>Start running your farm the smart way</h2>
+        <p>Download Gitako for Android and set up your farm in minutes — free to start.</p>
+        <div class="cta__buttons">
+          <a class="btn btn--lg" href="downloads/gitako.apk" download>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 16l-5-5 1.4-1.4L11 12.2V4h2v8.2l2.6-2.6L17 11l-5 5zm-7 4v-2h14v2H5z"/></svg>
+            Download the APK
+          </a>
+          <span class="cta__soon">📱 Google Play — coming soon</span>
+        </div>
+        <p class="cta__fine">Android 5.0+ • ~27&nbsp;MB</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ░░ FOOTER ░░ -->
+  <footer class="footer">
+    <div class="container footer__grid">
+      <div class="footer__brand">
+        <img src="assets/gitako-logo.png" alt="Gitako" class="footer__logo" />
+        <p>The operating system for African farms — offline‑first, partner‑extensible.</p>
+      </div>
+      <div class="footer__col">
+        <h4>Product</h4>
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#download">Download</a>
+      </div>
+      <div class="footer__col">
+        <h4>For</h4>
+        <a href="#audience">Smallholders</a>
+        <a href="#audience">Commercial farms</a>
+        <a href="#audience">Cooperatives</a>
+      </div>
+      <div class="footer__col">
+        <h4>Company</h4>
+        <a href="#faq">FAQ</a>
+        <a href="mailto:hello@gitako.app">Contact</a>
+      </div>
+    </div>
+    <div class="container footer__bottom">
+      <span>© <span id="year"></span> Gitako Farm OS. All rights reserved.</span>
+      <span>Made for African farmers 🌍</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

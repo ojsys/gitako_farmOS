@@ -66,3 +66,62 @@ def test_rate_limited_after_threshold(api_client, settings):
         )
     resp = api_client.post(reverse("otp-request"), {"phone": "+2348012345678"}, format="json")
     assert resp.status_code == 429
+
+
+def test_email_otp_request_creates_code(api_client):
+    resp = api_client.post(reverse("otp-request"), {"email": "musa@example.com"}, format="json")
+    assert resp.status_code == 202
+    code = OtpCode.objects.filter(recipient="musa@example.com", channel="email").first()
+    assert code is not None
+    assert code.phone == ""  # SMS column stays blank for email channel
+
+
+def test_email_otp_verify_creates_user(api_client, mailoutbox):
+    api_client.post(reverse("otp-request"), {"email": "musa@example.com"}, format="json")
+    otp = OtpCode.objects.get(recipient="musa@example.com")
+    resp = api_client.post(
+        reverse("otp-verify"),
+        {"email": "musa@example.com", "code": otp.code},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    assert resp.json()["is_new_user"] is True
+    assert User.objects.filter(email__iexact="musa@example.com").exists()
+    # A real email was dispatched via Django's mail backend.
+    assert len(mailoutbox) == 1
+    assert otp.code in mailoutbox[0].body
+
+
+def test_otp_request_requires_exactly_one_identifier(api_client):
+    # Neither provided.
+    resp = api_client.post(reverse("otp-request"), {}, format="json")
+    assert resp.status_code == 400
+    # Both provided.
+    resp = api_client.post(
+        reverse("otp-request"),
+        {"phone": "+2348012345678", "email": "a@b.com"},
+        format="json",
+    )
+    assert resp.status_code == 400
+
+
+def test_email_otp_dedupes_users(api_client):
+    """Re-verifying with the same email gives back the existing user."""
+    api_client.post(reverse("otp-request"), {"email": "musa@example.com"}, format="json")
+    otp = OtpCode.objects.get(recipient="musa@example.com")
+    first = api_client.post(
+        reverse("otp-verify"),
+        {"email": "musa@example.com", "code": otp.code},
+        format="json",
+    ).json()
+
+    api_client.post(reverse("otp-request"), {"email": "musa@example.com"}, format="json")
+    otp2 = OtpCode.objects.filter(recipient="musa@example.com").latest("created_at")
+    second = api_client.post(
+        reverse("otp-verify"),
+        {"email": "musa@example.com", "code": otp2.code},
+        format="json",
+    ).json()
+
+    assert first["user_id"] == second["user_id"]
+    assert second["is_new_user"] is False

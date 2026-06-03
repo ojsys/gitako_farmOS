@@ -67,32 +67,48 @@ def _apply_op(
     actor_user,
     device_id: str,
 ) -> tuple[AcceptedOp | None, ConflictOp | None]:
+    from apps.tenancy.permissions import (
+        assert_can_create,
+        assert_can_modify,
+        role_for,
+    )
+
     entry = registry.get(op.table)
     if entry is None:
-        raise ValueError(f"Table not sync-eligible: {op.table}")
+        # Table the server doesn't sync (obsolete client table, or a newer
+        # client than this server). Acknowledge as a no-op so the client drops
+        # it from its outbox — a single such op must never 400 the whole batch
+        # and wedge all syncing. Symmetric with pull's "skip unknown table".
+        return AcceptedOp(op.row_id, server_seq=0), None
     Model = entry.model
     existing = Model.all_objects.filter(pk=op.row_id).first()  # includes deleted
+    role = role_for(actor_user, tenant_id)
 
     if op.op == "insert":
         if existing is not None:
             # Treat as idempotent: if same client_seq, no-op. Otherwise treat as update.
             if existing.client_seq == op.client_seq:
                 return AcceptedOp(op.row_id, server_seq=0), None
+            assert_can_modify(role, instance=existing, user=actor_user, table=op.table)
             return _apply_update(op=op, existing=existing, entry=entry, actor_user=actor_user,
                                  tenant_id=tenant_id, device_id=device_id)
+        assert_can_create(role, op.table)
         return _apply_insert(op=op, entry=entry, actor_user=actor_user,
                              tenant_id=tenant_id, device_id=device_id)
 
     if op.op == "update":
         if existing is None:
+            assert_can_create(role, op.table)
             return _apply_insert(op=op, entry=entry, actor_user=actor_user,
                                  tenant_id=tenant_id, device_id=device_id)
+        assert_can_modify(role, instance=existing, user=actor_user, table=op.table)
         return _apply_update(op=op, existing=existing, entry=entry, actor_user=actor_user,
                              tenant_id=tenant_id, device_id=device_id)
 
     if op.op == "delete":
         if existing is None:
             return AcceptedOp(op.row_id, server_seq=0), None
+        assert_can_modify(role, instance=existing, user=actor_user, table=op.table)
         existing.deleted_at = timezone.now()
         existing.client_seq = op.client_seq
         existing.save(update_fields=["deleted_at", "client_seq", "updated_at"])
@@ -105,12 +121,34 @@ def _apply_op(
     raise ValueError(f"Unknown op: {op.op}")
 
 
+def _fk_attname(model, field_name: str) -> str:
+    """Return the column-level attname for a model field.
+
+    For FKs Django wants `<field>_id` (raw value), not `<field>` (instance).
+    For plain fields the attname == name. Lets the sync layer accept the
+    field name the REST API uses while writing the right attribute server-side.
+    """
+    try:
+        return model._meta.get_field(field_name).attname
+    except Exception:
+        return field_name
+
+
 def _apply_insert(*, op, entry, actor_user, tenant_id, device_id):
     Model = entry.model
     kwargs = {"id": op.row_id, "tenant_id": tenant_id, "client_seq": op.client_seq}
     for f in entry.writable_fields:
         if f in op.payload:
-            kwargs[f] = op.payload[f]
+            kwargs[_fk_attname(Model, f)] = op.payload[f]
+    # For tables that track the recorder, always stamp the request user — we
+    # don't trust the client to declare who created the row. Powers the
+    # "field-staff can only edit their own" rule.
+    field_names = {f.name for f in Model._meta.fields}
+    if "actor_user" in field_names:
+        kwargs["actor_user_id"] = getattr(actor_user, "id", None)
+    # Default `performed_by` to the recorder when the client didn't send one.
+    if "performed_by" in field_names and "performed_by_id" not in kwargs:
+        kwargs["performed_by_id"] = getattr(actor_user, "id", None)
     instance = Model.objects.create(**kwargs)
     payload = registry.serialize_row(instance)
     server_seq = _write_changelog(
@@ -130,9 +168,10 @@ def _apply_update(*, op, existing, entry, actor_user, tenant_id, device_id):
             client_payload=op.payload,
         )
 
+    Model = type(existing)
     for f in entry.writable_fields:
         if f in op.payload:
-            setattr(existing, f, op.payload[f])
+            setattr(existing, _fk_attname(Model, f), op.payload[f])
     existing.client_seq = op.client_seq
     if existing.deleted_at is not None and op.op == "update":
         # Resurrecting a tombstoned row via update is allowed; client_seq wins.

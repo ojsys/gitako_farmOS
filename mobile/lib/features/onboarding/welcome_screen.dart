@@ -46,7 +46,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     if (_index < _pages.length - 1) {
       _ctrl.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     } else {
-      context.go('/home');
+      context.go('/onboarding/account-type');
     }
   }
 
